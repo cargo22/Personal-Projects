@@ -29,6 +29,20 @@ I am creating a natural language NBA stats platform. Ask any question in plain E
 
 ---
 
+## Data Stack
+
+Majority of the data comes from Kaggle.com, a free website where people can post their databases to the public. I am using the following datasets:
+
+[NBA Dataset: Box Scores and Stats (1947 - Today)](https://www.kaggle.com/datasets/eoinamoore/historical-nba-data-and-player-box-scores)
+This is where the majority of my data comes from. This person updates their database daily and is filled with NBA data starting from 1947. Now, I chose this after weighing my options. Preferably, I wanted to use NBA or Basketball Reference's API, but they heavily restrict access to API requests for security reasons (rightfully so). This just means that I constantly get timed out when making API calls, making the process to fill the database an EXTREMELY long process (maybe months long). Therefore, I decided to use the Kaggle dataset.
+
+[NBA Player Awards](https://www.kaggle.com/datasets/sumitrodatta/nba-aba-baa-stats/data?select=Player+Award+Shares.csv)
+This dataset is used strictly for player awards. It isn't updated like the other one, so I will have to manually fill in the gaps myself. Since there aren't many player recognition awards per year, I can manually fill this in with API calls to Basketball Reference. 
+
+
+
+---
+
 ## Project Structure
 
 ```
