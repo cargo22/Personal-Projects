@@ -22,6 +22,7 @@ def load_player_box_scores_extended(recent_only=False):
     for chunk in pd.read_csv(os.path.join(DATA_DIR, "PlayerStatisticsExtended.csv"), chunksize=CHUNK_SIZE, low_memory=False):
         rows_to_update = []
         if (recent_only):
+            chunk["gameDateTimeEst"] = pd.to_datetime(chunk["gameDateTimeEst"], errors="coerce")    
             chunk = chunk[chunk["gameDateTimeEst"].notna() & (chunk["gameDateTimeEst"] >= RECENT_DATA_CUTOFF)]
 
         for _, row in chunk.iterrows():

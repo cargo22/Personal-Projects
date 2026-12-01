@@ -28,6 +28,7 @@ def load_player_box_scores(recent_only=False):
         rows_to_insert = []
         
         if (recent_only):
+            chunk["gameDateTimeEst"] = pd.to_datetime(chunk["gameDateTimeEst"], errors="coerce")    
             chunk = chunk[chunk["gameDateTimeEst"].notna() & (chunk["gameDateTimeEst"] >= RECENT_DATA_CUTOFF)]
 
         # iterating through every row in the current chunk
