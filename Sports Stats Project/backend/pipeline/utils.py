@@ -1,4 +1,5 @@
 import os
+import unicodedata
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 
@@ -27,3 +28,17 @@ def get_season(date):
 # making sure game id's are forced to be 10 characters long
 def pad_game_id(game_id):
     return str(int(game_id)).zfill(10)
+
+# making a name normalization function to make sure names are consistent across different data sources
+def normalize_name(name):
+    # checking for empty or null values
+    if not name:
+        return None
+
+    # accounting for accents in names and removing them, as well as removing punctuation and whitespace
+    # ie: Nikola Jokić -> nikola jokic
+    name = unicodedata.normalize("NFKD", name)
+    name ="".join(ch for ch in name if not unicodedata.combining(ch))
+
+    # finalizing cleanup by replacing all punctuation and whitespace, also converting to lowercase
+    return " ".join(name.replace(".", "").replace("'","").replace("’", "").strip().lower().split())
