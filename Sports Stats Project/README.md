@@ -25,21 +25,37 @@ I am creating a natural language NBA stats platform. Ask any question in plain E
 | Backend | FastAPI, SQLAlchemy, Python |
 | Database | PostgreSQL (Docker) |
 | AI | Anthropic Claude (Haiku) |
-| Data Pipeline | Kaggle CSV dataset, pandas |
+| Data Pipeline | Kaggle CSV datasets, pandas |
 
 ---
 
-## Data Stack
+## Data Sources
 
-Majority of the data comes from Kaggle.com, a free website where people can post their databases to the public. I am using the following datasets:
+All data comes from two public datasets on [Kaggle](https://www.kaggle.com/), a platform for sharing datasets. Both are released under the **CC0-1.0 (public domain)** license.
 
-[NBA Dataset: Box Scores and Stats (1947 - Today)](https://www.kaggle.com/datasets/eoinamoore/historical-nba-data-and-player-box-scores)
-This is where the majority of my data comes from. This person updates their database daily and is filled with NBA data starting from 1947. Now, I chose this after weighing my options. Preferably, I wanted to use NBA or Basketball Reference's API, but they heavily restrict access to API requests for security reasons (rightfully so). This just means that I constantly get timed out when making API calls, making the process to fill the database an EXTREMELY long process (maybe months long). Therefore, I decided to use the Kaggle dataset.
+### Why Kaggle?
 
-[NBA Player Awards](https://www.kaggle.com/datasets/sumitrodatta/nba-aba-baa-stats/data?select=Player+Award+Shares.csv)
-This dataset is used strictly for player awards. It isn't updated like the other one, so I will have to manually fill in the gaps myself. Since there aren't many player recognition awards per year, I can manually fill this in with API calls to Basketball Reference. 
+My first choice was to pull data directly from the NBA's stats API or from Basketball Reference. Both enforce strict rate limits on automated requests, so I was constantly timed out, and a full historical load (every game since 1947) was impractical. The Kaggle dataset below is updated daily and covers that full history, which makes it a reliable foundation for the database.
 
+### 1. NBA Dataset: Box Scores and Stats (1947 - Today)
 
+[kaggle.com/datasets/eoinamoore/historical-nba-data-and-player-box-scores](https://www.kaggle.com/datasets/eoinamoore/historical-nba-data-and-player-box-scores) by **eoinamoore**
+
+- **Used for:** `teams`, `players`, `games`, `player_box_scores`, `team_box_scores`
+- **Files:** `TeamHistories.csv`, `Players.csv`, `Games.csv`, `PlayerStatistics.csv`, `PlayerStatisticsExtended.csv`, `TeamStatistics.csv`, `TeamStatisticsExtended.csv`
+- **Updates:** daily. `pipeline/update_database.py` checks the dataset version through the Kaggle API and only reloads when a new version is published.
+
+### 2. NBA Stats (1947-present)
+
+[kaggle.com/datasets/sumitrodatta/nba-aba-baa-stats](https://www.kaggle.com/datasets/sumitrodatta/nba-aba-baa-stats) by **sumitrodatta**, sourced from [Basketball Reference](https://www.basketball-reference.com/)
+
+- **Used for:** `awards` (MVP, ROY, DPOY, Sixth Man, Most Improved, Clutch Player, including voting shares)
+- **Files:** `Player Award Shares.csv`
+- **Updates:** manual download. This dataset is not updated as often as the first one and currently ends at the **2024-25** season.
+
+### Planned
+
+- Scrape Basketball Reference's yearly awards pages to fill in seasons this dataset hasn't caught up to. Awards only change once a year, so this only takes a handful of requests and stays well within their rate limits.
 
 ---
 

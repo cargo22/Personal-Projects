@@ -22,7 +22,7 @@ def load_awards():
     db.commit()
 
     # using pandas to read the player awards csv
-    df = pd.read_csv(os.path.join(DATA_DIR, "Player Award Shares.csv"), encoding="latin-1")
+    df = pd.read_csv(os.path.join(DATA_DIR, "Player Award Shares.csv"), encoding="utf-8")
 
     # counting how many entries we've seeded
     seeded = 0
