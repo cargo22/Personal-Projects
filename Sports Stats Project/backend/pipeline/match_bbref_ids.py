@@ -148,6 +148,14 @@ def match_bbref_ids():
     for bbref_id in not_found:
         print(f"  {bbref_id:12} {bbref[bbref_id]}")
 
+    db.query(db_tables.Player).update({db_tables.Player.bbref_player_id: None})
+    for bbref_id, our_id in matched.items():
+        player = db.get(db_tables.Player, our_id)
+        player.bbref_player_id = bbref_id
+
+    db.commit()
+    print(f"\nSaved {len(matched)} bbref ids to the players table")
+    
     db.close()
 
 

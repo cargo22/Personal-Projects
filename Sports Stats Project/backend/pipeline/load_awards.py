@@ -28,6 +28,8 @@ def load_awards():
     # counting how many entries we've seeded
     seeded = 0
 
+    bbref_to_ours = {p.bbref_player_id: p.id for p in db.query(db_tables.Player).all() if p.bbref_player_id}
+
     # looping through every row
     for _, row in df.iterrows():
         # skips rows where season or player name is missing
@@ -46,6 +48,7 @@ def load_awards():
             player_name=str(row["player"]).strip(),
             winner=bool(row["winner"]),
             share=float(row["share"]) if pd.notna(row.get("share")) else None,
+            player_id=bbref_to_ours.get(row["player_id"]),
         ))
         seeded += 1
 

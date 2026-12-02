@@ -30,6 +30,7 @@ class Player(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     nba_player_id = Column(Integer, unique=True, index=True)   # the NBA's official player ID
+    bbref_player_id = Column(String, unique=True, index=True)   # the Basketball Reference player ID
     name = Column(String, index=True)
     first_name = Column(String)
     last_name = Column(String)
@@ -162,6 +163,7 @@ class Award(Base):
     id = Column(Integer, primary_key=True, index=True)
     season = Column(String, index=True)     # format: '2005-06'
     award = Column(String, index=True)      # e.g. 'nba mvp', 'nba roy', 'nba dpoy'
+    player_id = Column(Integer, ForeignKey("players.id"), index=True)   # which player
     player_name = Column(String)
     winner = Column(Boolean, default=False)
     share = Column(Float, nullable=True)    # vote share 0-1
