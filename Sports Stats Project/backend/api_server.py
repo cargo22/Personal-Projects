@@ -4,15 +4,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy import text
-import db_tables
 from db_connection import engine
 from ai_query import run_oracle_query, summarize_results
 
 # calling the variable that denotes the current season (prevents magic numbers)
 from pipeline.utils import CURRENT_SEASON
-
-# creates all database tables on startup if they don't already exist
-db_tables.Base.metadata.create_all(bind=engine)
 
 # the FastAPI app — everything attaches to this object
 app = FastAPI(title="Sports Oracle API")
