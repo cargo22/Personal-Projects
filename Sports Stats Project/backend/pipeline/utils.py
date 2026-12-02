@@ -29,6 +29,15 @@ def get_season(date):
 def pad_game_id(game_id):
     return str(int(game_id)).zfill(10)
 
+# keeping only NBA awards from the awards data. Sports Oracle is an NBA app, so ABA and BAA awards
+# (the rival league and the NBA's predecessor) are skipped. most of those players aren't in our NBA data anyway
+def nba_awards_only(df):
+    return df[df["award"].str.startswith("nba ")]
+
+
+# generational suffixes that some data sources include in a player's name and others leave out
+NAME_SUFFIXES = {"jr", "sr", "ii", "iii", "iv"}
+
 # making a name normalization function to make sure names are consistent across different data sources
 def normalize_name(name):
     # checking for empty or null values
@@ -38,7 +47,18 @@ def normalize_name(name):
     # accounting for accents in names and removing them, as well as removing punctuation and whitespace
     # ie: Nikola Jokić -> nikola jokic
     name = unicodedata.normalize("NFKD", name)
-    name ="".join(ch for ch in name if not unicodedata.combining(ch))
+    name = "".join(ch for ch in name if not unicodedata.combining(ch))
 
-    # finalizing cleanup by replacing all punctuation and whitespace, also converting to lowercase
-    return " ".join(name.replace(".", "").replace("'","").replace("’", "").strip().lower().split())
+    # the Turkish dotless ı is its own letter, not an i with an accent, so NFKD leaves it alone
+    # ie: Ömer Aşık -> omer asik
+    name = name.replace("ı", "i")
+
+    # removing punctuation, converting to lowercase, and splitting into words (which also collapses extra whitespace)
+    words = name.replace(".", "").replace("'", "").replace("’", "").lower().split()
+
+    # dropping a generational suffix at the end, since sources don't agree on including it
+    # ie: Jimmy Butler III -> jimmy butler, Roger Mason Jr. -> roger mason
+    if len(words) > 2 and words[-1] in NAME_SUFFIXES:
+        words = words[:-1]
+
+    return " ".join(words)

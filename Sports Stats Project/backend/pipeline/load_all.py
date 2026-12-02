@@ -16,6 +16,7 @@ from pipeline.load_player_box_scores_extended import load_player_box_scores_exte
 from pipeline.load_team_box_scores import load_team_box_scores
 from pipeline.load_team_box_scores_extended import load_team_box_scores_extended
 from pipeline.load_awards import load_awards
+from pipeline.match_bbref_ids import match_bbref_ids
 
 def load_all(recent_only=False):
     print("Starting full CSV load...")
@@ -26,6 +27,7 @@ def load_all(recent_only=False):
     load_player_box_scores_extended(recent_only)
     load_team_box_scores()
     load_team_box_scores_extended()
+    match_bbref_ids()
     load_awards()
     print("\nDone.")
 

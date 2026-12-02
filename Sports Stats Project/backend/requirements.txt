@@ -11,3 +11,4 @@ six  # kaggle 2.x imports six but does not declare it as a dependency
 pandas
 numpy
 scikit-learn
+alembic
