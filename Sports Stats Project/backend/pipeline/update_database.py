@@ -11,11 +11,18 @@ from db_connection import engine
 # fetching the version number, and updating, as well as loading it onto our PostgreSQL database
 from pipeline.fetch_kaggle_data import fetch_kaggle_data, save_kaggle_version
 from pipeline.load_all import load_all
+from pipeline.match_bbref_ids import match_bbref_ids
+from pipeline.load_awards import load_awards
+
+MAIN_DATASET = "eoinamoore/historical-nba-data-and-player-box-scores"
+
+AWARDS_DATASET = "sumitrodatta/nba-aba-baa-stats" 
+AWARDS_FILE = "Player Award Shares.csv"
 
 if __name__ == "__main__":
-    # new_version is the version number if there's new data, or None if already up to date
-    new_version = fetch_kaggle_data()
-    if new_version is not None:
+    awards_version = fetch_kaggle_data(AWARDS_DATASET, "awards_version", AWARDS_FILE)
+    main_version = fetch_kaggle_data(MAIN_DATASET, "kaggle_version")  
+    if main_version is not None:
         # checking if the database already has box scores — if it's empty (a fresh
         # machine/rebuild), we need the full history, not just the recent-games shortcut
         with engine.connect() as conn:
@@ -25,6 +32,14 @@ if __name__ == "__main__":
         load_all(recent_only=database_already_populated)
 
         # only reached if load_all didn't crash — now it's safe to mark this version as done
-        save_kaggle_version(new_version)
+        save_kaggle_version("kaggle_version", main_version)
+
+        if awards_version is not None:
+            save_kaggle_version("awards_version", awards_version)
+
+    elif awards_version is not None:
+        match_bbref_ids()
+        load_awards()
+        save_kaggle_version("awards_version", awards_version)
     else:
-        print("No update needed")
+        print("Database is already up to date!")
