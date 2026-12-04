@@ -51,7 +51,7 @@ My first choice was to pull data directly from the NBA's stats API or from Baske
 
 - **Used for:** `awards` (MVP, ROY, DPOY, Sixth Man, Most Improved, Clutch Player, including voting shares)
 - **Files:** `Player Award Shares.csv`
-- **Updates:** manual download. This dataset is not updated as often as the first one and currently ends at the **2024-25** season.
+- **Updates:** downloaded and version-checked automatically, the same way as the first dataset. It's updated less often and currently ends at the **2024-25** season.
 
 ### Planned
 
@@ -68,15 +68,21 @@ Sports Stats Project/
 │   ├── ai_query.py            # Claude SQL generation + summarization
 │   ├── db_tables.py           # SQLAlchemy table definitions
 │   ├── db_connection.py       # PostgreSQL engine + session
-│   ├── data/                  # Kaggle CSV files (not committed)
+│   ├── alembic/               # Database migrations (schema changes, versioned)
+│   ├── data/                  # Kaggle CSV files (downloaded automatically, not committed)
 │   ├── pipeline/
-│   │   ├── utils.py                     # Shared helpers (get_season, pad_game_id)
+│   │   ├── update_database.py           # Entry point: checks Kaggle for new data, loads it if found
+│   │   ├── fetch_kaggle_data.py         # Downloads a dataset and tracks its version
 │   │   ├── load_all.py                  # Runs all loaders in order
+│   │   ├── load_teams.py                # Loads TeamHistories.csv
 │   │   ├── load_games.py                # Loads Games.csv
 │   │   ├── load_players.py              # Loads Players.csv
-│   │   ├── load_player_box_scores.py    # Loads PlayerStatistics.csv
-│   │   ├── load_team_box_scores.py      # Loads TeamStatistics.csv
-│   │   └── load_awards.py               # Loads Player Award Shares.csv
+│   │   ├── load_player_box_scores*.py   # Loads PlayerStatistics(Extended).csv
+│   │   ├── load_team_box_scores*.py     # Loads TeamStatistics(Extended).csv
+│   │   ├── match_bbref_ids.py           # Links Basketball Reference IDs to our player IDs
+│   │   ├── bbref_overrides.csv          # Hand-checked matches for names that differ between sources
+│   │   ├── load_awards.py               # Loads Player Award Shares.csv
+│   │   └── utils.py                     # Shared helpers (get_season, normalize_name, ...)
 │   ├── Dockerfile
 │   └── requirements.txt
 ├── frontend/
@@ -86,78 +92,106 @@ Sports Stats Project/
 │   │   ├── hooks/             # useTheme, useTypingPlaceholder
 │   │   ├── api/               # oracle.js (axios wrapper)
 │   │   └── styles/            # Per-component CSS
+│   ├── Dockerfile
 │   └── index.html
-├── docker-compose.yml
-└── .env
+├── docker-compose.yml         # Starts the whole stack: db, migrate, backend, pipeline, frontend
+└── .env.example               # Template for your .env (copy it and add your keys)
 ```
 
 ---
 
 ## Getting Started
 
+The whole app (database, API, data pipeline and frontend) runs in Docker, so setup is three steps.
+
 ### Prerequisites
 
-- Docker Desktop
-- Node.js
-- An [Anthropic API key](https://console.anthropic.com/)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- An [Anthropic API key](https://console.anthropic.com/) (powers the natural-language questions)
+- A free [Kaggle](https://www.kaggle.com/) account and API token (the pipeline downloads the NBA data from Kaggle)
 
 ### 1. Clone the repo
 
 ```bash
-git clone https://github.com/cargo22/Sports-Oracle.git
-cd "Sports Oracle"
+git clone https://github.com/cargo22/Personal-Projects.git
 ```
-
-### 2. Create a `.env` file
-
-```env
-POSTGRES_USER=your_user
-POSTGRES_PASSWORD=your_password
-POSTGRES_DB=your_db
-ANTHROPIC_API_KEY=your_key
-DATABASE_URL=postgresql+psycopg2://your_user:your_password@db:5432/your_db
-```
-
-### 3. Start the backend
 
 ```bash
-docker compose up --build
+cd "Personal-Projects/Sports Stats Project"
 ```
 
-### 4. Start the frontend
+### 2. Add your keys
 
 ```bash
-cd frontend
-npm install
-npm run dev
+cp .env.example .env
 ```
 
-The app will be running at `http://localhost:5173`.
+Open `.env` and fill in `ANTHROPIC_API_KEY` and `KAGGLE_API_TOKEN`. The comments in the file say where to get each one. The database settings already have working defaults.
+
+### 3. Start everything
+
+```bash
+docker compose up -d
+```
+
+Docker starts the services in order: the database, then the migrations that create the tables, then the API, the data pipeline and the frontend.
+
+**The first run takes a while.** The pipeline downloads several GB of NBA data and loads every game since 1947 (TODO: time). The app opens right away, but stats fill in as the load runs. To watch its progress:
+
+```bash
+docker logs -f sports_pipeline
+```
+
+It prints `Done.` when it's finished. Then open **http://localhost:5173**.
+
+After the first run, each `docker compose up -d` checks Kaggle for new data and loads only the latest games. That takes a few seconds.
+
+### Useful commands
+
+Stop everything (your data is kept):
+
+```bash
+docker compose down
+```
+
+Check for new data without restarting:
+
+```bash
+docker compose run --rm pipeline
+```
+
+See what a service is doing (`backend`, `pipeline`, `frontend`, `migrate` or `db`):
+
+```bash
+docker compose logs -f backend
+```
+
+> **Warning:** `docker compose down -v` also deletes the database volume, so the next start reloads everything from scratch.
+
+### Already had this project set up before Alembic?
+
+If your database was created before migrations were added (before December 2026), mark it as being at the baseline schema once, before your first `docker compose up`:
+
+```bash
+docker compose run --rm migrate alembic stamp 69b3ad438828
+```
+
+This tells Alembic that the tables already exist, so it applies only the newer changes and doesn't try to create them again. Fresh setups skip this step.
 
 ---
 
 ## Data Pipeline
 
-The database is seeded from the [NBA Dataset: Box Scores and Stats (1947 - Today)](https://www.kaggle.com/datasets/eoinamoore/historical-nba-data-and-player-box-scores) Kaggle dataset, updated daily. I am using the Kaggle API to constantly pull updates made to the dataset.
+On every `docker compose up`, the `pipeline` service runs `pipeline/update_database.py`, which:
 
-Download the dataset and place these files in `backend/data/`:
-- `PlayerStatistics.csv`
-- `TeamStatistics.csv`
-- `Games.csv`
-- `Players.csv`
+1. Asks the Kaggle API for the current version of each dataset and compares it with the version saved in `backend/kaggle_version.json`.
+2. Downloads only the datasets that changed.
+3. Loads them into PostgreSQL. On an empty database it loads the full history. Otherwise it loads only recent games.
+4. Saves the new version numbers, but only after the load succeeds, so a failed load is retried next time.
 
-To run the full pipeline:
+Award winners come from Basketball Reference, which uses its own player IDs. `match_bbref_ids.py` links them to the NBA player IDs used everywhere else by matching normalized names. It breaks ties using who actually played in the award season, and `bbref_overrides.csv` covers players whose names differ between the two sources.
 
-```bash
-docker exec sports_backend python pipeline/load_all.py
-```
-
-To reload individual tables (e.g. mid-season updates):
-
-```bash
-docker exec sports_backend python pipeline/load_games.py
-docker exec sports_backend python pipeline/load_player_box_scores.py
-```
+The schema is managed with [Alembic](https://alembic.sqlalchemy.org/). The `migrate` service runs `alembic upgrade head` before the API and pipeline start, so every machine ends up with the same tables.
 
 ---
 
