@@ -136,7 +136,7 @@ docker compose up -d
 
 Docker starts the services in order: the database, then the migrations that create the tables, then the API, the data pipeline and the frontend.
 
-**The first run takes a while.** The pipeline downloads several GB of NBA data and loads every game since 1947 (TODO: time). The app opens right away, but stats fill in as the load runs. To watch its progress:
+**The first run takes a while.** The pipeline downloads several GB of NBA data and loads every game since 1947, which takes about 5–10 minutes depending on your internet speed. The app opens right away, but stats fill in as the load runs. To watch its progress:
 
 ```bash
 docker logs -f sports_pipeline
@@ -167,6 +167,11 @@ docker compose logs -f backend
 ```
 
 > **Warning:** `docker compose down -v` also deletes the database volume, so the next start reloads everything from scratch.
+
+**Troubleshooting**
+
+- **`sports_pipeline` exits with "KAGGLE_API_TOKEN is not set":** add your token to `.env` (step 2), then run `docker compose up -d` again.
+- **"password authentication failed" after changing the `POSTGRES_` values in `.env`:** Postgres only reads those values when it first creates the database. To start over with the new values, run `docker compose down -v`, then `docker compose up -d`. This deletes the existing database, and it reloads from scratch.
 
 ### Already had this project set up before Alembic?
 
