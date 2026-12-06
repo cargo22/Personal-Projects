@@ -78,7 +78,7 @@ def break_tie(db, candidates, seasons):
 
 def load_overrides():
     # returns {bbref id: nba id}, read from our hand-written overrides file
-    path = os.path.join(os.path.dirname(__file__), "bbref_overrides.csv")
+    path = os.path.join(os.path.dirname(__file__), "..", "reference", "player_id_overrides.csv")
 
     if not os.path.exists(path):
         return {}

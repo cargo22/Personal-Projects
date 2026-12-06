@@ -80,9 +80,10 @@ Sports Stats Project/
 │   │   ├── load_player_box_scores*.py   # Loads PlayerStatistics(Extended).csv
 │   │   ├── load_team_box_scores*.py     # Loads TeamStatistics(Extended).csv
 │   │   ├── match_bbref_ids.py           # Links Basketball Reference IDs to our player IDs
-│   │   ├── bbref_overrides.csv          # Hand-checked matches for names that differ between sources
 │   │   ├── load_awards.py               # Loads Player Award Shares.csv
 │   │   └── utils.py                     # Shared helpers (get_season, normalize_name, ...)
+│   ├── reference/             # Hand-maintained facts no data source provides (committed)
+│   │   └── player_id_overrides.csv      # Manual BBRef → NBA ID matches for names that differ between sources
 │   ├── Dockerfile
 │   └── requirements.txt
 ├── frontend/
@@ -194,7 +195,7 @@ On every `docker compose up`, the `pipeline` service runs `pipeline/update_datab
 3. Loads them into PostgreSQL. On an empty database it loads the full history. Otherwise it loads only recent games.
 4. Saves the new version numbers, but only after the load succeeds, so a failed load is retried next time.
 
-Award winners come from Basketball Reference, which uses its own player IDs. `match_bbref_ids.py` links them to the NBA player IDs used everywhere else by matching normalized names. It breaks ties using who actually played in the award season, and `bbref_overrides.csv` covers players whose names differ between the two sources.
+Award winners come from Basketball Reference, which uses its own player IDs. `match_bbref_ids.py` links them to the NBA player IDs used everywhere else by matching normalized names. It breaks ties using who actually played in the award season, and `reference/player_id_overrides.csv` covers players whose names differ between the two sources.
 
 The schema is managed with [Alembic](https://alembic.sqlalchemy.org/). The `migrate` service runs `alembic upgrade head` before the API and pipeline start, so every machine ends up with the same tables.
 

@@ -4,11 +4,11 @@ import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from pipeline.fetch_kaggle_data import fetch_kaggle_data, save_kaggle_version
 from sqlalchemy import text
 from db_connection import engine
 
 # the loaders that put the downloaded data into our PostgreSQL database
-# (fetch_kaggle_data is imported later, inside the main block — see the note there)
 from pipeline.load_all import load_all
 from pipeline.match_bbref_ids import match_bbref_ids
 from pipeline.load_awards import load_awards
@@ -31,10 +31,6 @@ if __name__ == "__main__":
     if not kaggle_token_is_set():
         print("KAGGLE_API_TOKEN is not set. Add your Kaggle API token to .env (see README, step 2), then run: docker compose up -d")
         sys.exit(1)
-
-    # imported here, after the token check, because importing the kaggle library prints
-    # its long login instructions right away when there's no token
-    from pipeline.fetch_kaggle_data import fetch_kaggle_data, save_kaggle_version
 
     awards_version = fetch_kaggle_data(AWARDS_DATASET, "awards_version", AWARDS_FILE)
     main_version = fetch_kaggle_data(MAIN_DATASET, "kaggle_version")  
