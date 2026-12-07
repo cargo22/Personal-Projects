@@ -1,3 +1,5 @@
+# the purpose of this file is to load the games CSV into our database, and update scores for games already in the database
+
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -8,12 +10,14 @@ from db_connection import SessionLocal
 import db_tables
 from pipeline.utils import DATA_DIR, SKIP_GAME_TYPES, CUP_GAME_TYPES, get_season, pad_game_id
 
-# function to load each game in NBA history (will take a while)
+# loads new games from Games.csv, and fills in scores for games already in the database
 def load_games():
     print("\n--- Loading Games ---")
+
     # creating a live connection to PostgreSQL
     db = SessionLocal()
 
+    # WILL CREATE A FIX FOR THIS ONCE DONE CLEANING CODEBOASE
     # NOTE: the NBA uses a structured ID game format, such that every game's ID has specific prefixes: (002 - regular season, 004 - playoffs, -006 - in-season tournament)
     # thus, 0062 will guarantee us a cup knockout game, regardless of the season
     fixed = db.execute(text("UPDATE games SET is_playoffs = true WHERE nba_game_id LIKE '0062%' AND is_playoffs = false"))
@@ -21,28 +25,22 @@ def load_games():
         print(f"  Fixed {fixed.rowcount} in-season tournament game(s)")
     db.commit()
 
-    # getting all the teams
-    teams = db.query(db_tables.Team).all()
+    # making maps that hold teams and games already in the database, so we can check if a game is new or already exists
+    team_map = {t.nba_team_id: t.id for t in db.query(db_tables.Team).all()}
+    existing_games = {g.nba_game_id: g for g in db.query(db_tables.Game).all()}
 
-    # creating a map for every team, with the key being its id
-    team_map = {t.nba_team_id: t.id for t in teams}
-
-    # reading the Games.csv file
     df = pd.read_csv(os.path.join(DATA_DIR, "Games.csv"), low_memory=False)
 
-    # extract only the regular season and post season games (skip preseason and all-star games)
+    # skip preseason and All-Star games: they don't count toward any stats
     df = df[~df["gameType"].isin(SKIP_GAME_TYPES)]
 
     seeded = 0
-    # iterating through the rows of the csv
+
     for _, row in df.iterrows():
-        # forcing each id to be 10 characters long
+        # the CSV stores ids as numbers, which drops the leading zeros ("0022400001" -> 22400001)
         nba_game_id = pad_game_id(row["gameId"])
 
-        # to save time, we will first check if the game is already in our database
-        existing = db.query(db_tables.Game).filter(
-            db_tables.Game.nba_game_id == nba_game_id
-        ).first()
+        existing = existing_games.get(nba_game_id)
 
         # if in our database, update missing scores and correct is_playoffs if wrong
         if existing:
@@ -64,18 +62,16 @@ def load_games():
         if row["gameType"] in CUP_GAME_TYPES:
             continue
 
-        # extracting home team score and away team score
-        home_team_id = team_map.get(int(row["hometeamId"])) if pd.notna(row["hometeamId"]) else None
-        away_team_id = team_map.get(int(row["awayteamId"])) if pd.notna(row["awayteamId"]) else None
+        home_team_id = team_map.get(int(row["hometeamId"])) if pd.notna(row.get("hometeamId")) else None
+        away_team_id = team_map.get(int(row["awayteamId"])) if pd.notna(row.get("awayteamId")) else None
 
-        # only continue if there is a valid score for both teams
+        # skip games where either team isn't one of our 30 NBA teams
+        # (exhibition games against international clubs, or franchises that no longer exist)
         if not home_team_id or not away_team_id:
             continue
 
-        # extracting the game's date
         game_date = pd.to_datetime(row["gameDate"]).date()
 
-        # adding the game to the database
         db.add(db_tables.Game(
             nba_game_id=nba_game_id,
             date=game_date,
@@ -88,17 +84,16 @@ def load_games():
         ))
         seeded += 1
 
-        # adding a tracker to see how much progress we've made
+        # commit in batches of 1,000: a crash partway through a fresh load keeps what's already saved,
+        # and the progress line shows the load is still moving
         if seeded % 1000 == 0:
             db.commit()
             print(f"  {seeded} games inserted...")
 
-    # save changes
     db.commit()
     print(f"Games inserted: {seeded}")
     db.close()
 
 
 if __name__ == "__main__":
-    # run function when file is executed
     load_games()

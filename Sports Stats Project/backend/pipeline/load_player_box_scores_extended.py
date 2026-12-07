@@ -1,10 +1,11 @@
+# this file is meant to fill box scores with extra stats that are not included in the main box score CSV, such as advanced stats and double-double/triple-double flags
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import pandas as pd
 from sqlalchemy import text
-from db_connection import SessionLocal, engine
+from db_connection import SessionLocal
 import db_tables
 from pipeline.utils import DATA_DIR, CHUNK_SIZE, pad_game_id, RECENT_DATA_CUTOFF
 
@@ -21,7 +22,7 @@ def load_player_box_scores_extended(recent_only=False):
     total = 0
     for chunk in pd.read_csv(os.path.join(DATA_DIR, "PlayerStatisticsExtended.csv"), chunksize=CHUNK_SIZE, low_memory=False):
         rows_to_update = []
-        if (recent_only):
+        if  recent_only:
             chunk["gameDateTimeEst"] = pd.to_datetime(chunk["gameDateTimeEst"], errors="coerce")    
             chunk = chunk[chunk["gameDateTimeEst"].notna() & (chunk["gameDateTimeEst"] >= RECENT_DATA_CUTOFF)]
 
@@ -67,7 +68,7 @@ def load_player_box_scores_extended(recent_only=False):
                         player_impact_estimate = :player_impact_estimate,
                         double_double = :double_double,
                         triple_double = :triple_double
-                    WHERE player_id = :player_id AND game_id = :game_id AND true_shooting_pct IS NULL
+                    WHERE player_id = :player_id AND game_id = :game_id
                 """),
                 rows_to_update
             )
