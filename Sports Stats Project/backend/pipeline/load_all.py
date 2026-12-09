@@ -15,6 +15,7 @@ from pipeline.load_team_box_scores import load_team_box_scores
 from pipeline.load_team_box_scores_extended import load_team_box_scores_extended
 from pipeline.load_awards import load_awards
 from pipeline.match_bbref_ids import match_bbref_ids
+from pipeline.update_active_players import update_active_players
 
 # calling all the load funcitons we imported
 #NOTE: order of the load functions matters, as some tables depend on others being loaded first
@@ -25,6 +26,7 @@ def load_all(recent_only=False):
     load_players()
     load_player_box_scores(recent_only)
     load_player_box_scores_extended(recent_only)
+    update_active_players()
     load_team_box_scores()
     load_team_box_scores_extended()
     match_bbref_ids()

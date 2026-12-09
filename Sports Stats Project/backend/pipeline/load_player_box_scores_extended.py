@@ -22,7 +22,7 @@ def load_player_box_scores_extended(recent_only=False):
     total = 0
     for chunk in pd.read_csv(os.path.join(DATA_DIR, "PlayerStatisticsExtended.csv"), chunksize=CHUNK_SIZE, low_memory=False):
         rows_to_update = []
-        if  recent_only:
+        if recent_only:
             chunk["gameDateTimeEst"] = pd.to_datetime(chunk["gameDateTimeEst"], errors="coerce")    
             chunk = chunk[chunk["gameDateTimeEst"].notna() & (chunk["gameDateTimeEst"] >= RECENT_DATA_CUTOFF)]
 
@@ -53,6 +53,9 @@ def load_player_box_scores_extended(recent_only=False):
                 "triple_double": bool(row["tripleDouble"]) if pd.notna(row.get("tripleDouble")) else None,
             })
 
+        # NOTE: we are not using db.add, as we are not inserting new rows, rather we are updating certain rows (post 1996) with
+        # new data that is not included in the main box score CSV. thus, we are using a raw SQL update statement to update the existing rows with the new data.
+        # it always overwrites (no "only if empty" check), so stat corrections in a newer CSV are picked up
         if rows_to_update:
             result = db.execute(
                 text("""

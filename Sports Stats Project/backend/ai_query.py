@@ -25,7 +25,7 @@ client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 SCHEMA_CONTEXT = f"""You are an expert NBA Data Analyst. You have a PostgreSQL database with these tables:
 
 - teams (id, name, abbreviation, nickname, city, conference, division)
-- players (id, name, position, is_active, team_id, draft_year, draft_round, draft_number) — draft columns are NULL for undrafted players. WARNING: players.team_id is NOT reliable for a player's current team — it is often NULL or stale. NEVER use it to answer "roster" or "current team" questions.
+- players (id, name, position, is_active, team_id, draft_year, draft_round, draft_number) — draft columns are NULL for undrafted players. is_active = true if the player played in the current or previous season ("inactive" does not necessarily mean retired). WARNING: players.team_id is NOT reliable for a player's current team — it is often NULL or stale. NEVER use it to answer "roster" or "current team" questions.
 - games (id, date, season, home_team_id, away_team_id, home_score, away_score, is_playoffs)
 - player_box_scores (id, player_id, game_id, team_id, points, rebounds, assists, steals, blocks, turnovers, minutes_played, fgm, fga, fg3m, fg3a, ftm, fta, plus_minus, true_shooting_pct, effective_fg_pct, usage_rate, offensive_rating, defensive_rating, net_rating, assist_pct, rebound_pct, player_impact_estimate, double_double, triple_double)
 - team_box_scores (id, team_id, game_id, points, assists, rebounds, turnovers, fgm, fga, fg3m, fg3a, ftm, fta, offensive_rating, defensive_rating, pace)
