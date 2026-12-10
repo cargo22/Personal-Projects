@@ -1,3 +1,4 @@
+# this file is responsible for loading the team box scores CSV into our database
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -59,7 +60,8 @@ def load_team_box_scores():
                 "times_tied": int(row["timesTied"]) if pd.notna(row.get("timesTied")) else None,
             })
 
-        # add to db only if there are actually any rows to insert for this chunk
+        # an "upsert": new team-games are inserted, and ones we already have are overwritten with the
+        # CSV's current numbers, so stat corrections the NBA makes after a game reach our database
         if rows_to_insert:
             result = db.execute(
                 text("""
@@ -68,18 +70,34 @@ def load_team_box_scores():
                      ftm, fta, plus_minus, pts_paint, pts_2nd_chance, pts_fb, largest_lead, lead_changes, times_tied)
                     VALUES (:team_id, :game_id, :points, :rebounds, :assists, :turnovers, :fgm, :fga, :fg3m, :fg3a,
                             :ftm, :fta, :plus_minus, :pts_paint, :pts_2nd_chance, :pts_fb, :largest_lead, :lead_changes, :times_tied)
-                    ON CONFLICT DO NOTHING
+                    ON CONFLICT (team_id, game_id) DO UPDATE SET
+                        points = EXCLUDED.points,
+                        rebounds = EXCLUDED.rebounds,
+                        assists = EXCLUDED.assists,
+                        turnovers = EXCLUDED.turnovers,
+                        fgm = EXCLUDED.fgm,
+                        fga = EXCLUDED.fga,
+                        fg3m = EXCLUDED.fg3m,
+                        fg3a = EXCLUDED.fg3a,
+                        ftm = EXCLUDED.ftm,
+                        fta = EXCLUDED.fta,
+                        plus_minus = EXCLUDED.plus_minus,
+                        pts_paint = EXCLUDED.pts_paint,
+                        pts_2nd_chance = EXCLUDED.pts_2nd_chance,
+                        pts_fb = EXCLUDED.pts_fb,
+                        largest_lead = EXCLUDED.largest_lead,
+                        lead_changes = EXCLUDED.lead_changes,
+                        times_tied = EXCLUDED.times_tied
                 """),
                 rows_to_insert
             )
 
-            # save changes
             db.commit()
             total += result.rowcount
             if result.rowcount > 0:
-                print(f"  {total} team box scores inserted...")
+                print(f"  {total} team box scores inserted or updated...")
 
-    print(f"Team box scores total: {total}")
+    print(f"Team box scores inserted or updated: {total}")
     db.close()
 
 

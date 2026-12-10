@@ -1,5 +1,4 @@
 # the purpose of this file is to load the games CSV into our database, and update scores for games already in the database
-
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

@@ -1,7 +1,5 @@
 # the goal of this file is to fetch the latest versions of the Kaggle datasets we use
 #  we save the versions in a local JSON file, so we can check if the database is already up to date via a simple comparison
-
-# Imports
 import sys
 import os
 

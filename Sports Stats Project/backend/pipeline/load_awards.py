@@ -1,5 +1,4 @@
 # this file is responsible for loading the player awards CSV into our database
-
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

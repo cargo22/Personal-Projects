@@ -1,3 +1,5 @@
+# covers games since 1996 when NBA.com started tracking advanced stats
+# runs as a second pass after load_team_box_scores.py to fill in offensive_rating, defensive_rating, and pace
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -7,9 +9,6 @@ from sqlalchemy import text
 from db_connection import SessionLocal
 import db_tables
 from pipeline.utils import DATA_DIR, CHUNK_SIZE, pad_game_id
-
-# covers games since 1996 when NBA.com started tracking advanced stats
-# runs as a second pass after load_team_box_scores.py to fill in offensive_rating, defensive_rating, and pace
 
 
 def load_team_box_scores_extended():
@@ -50,7 +49,7 @@ def load_team_box_scores_extended():
                         offensive_rating = :offensive_rating,
                         defensive_rating = :defensive_rating,
                         pace = :pace
-                    WHERE team_id = :team_id AND game_id = :game_id AND offensive_rating IS NULL
+                    WHERE team_id = :team_id AND game_id = :game_id
                 """),
                 rows_to_update
             )
