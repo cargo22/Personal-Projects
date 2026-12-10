@@ -1,4 +1,4 @@
-# this file  marks which players are active, using our own box scores instead of the CSV's toYear column
+# this file marks which players are active, using our own box scores instead of the CSV's toYear column
 # (Kaggle leaves toYear blank for current players, so it can't be trusted for this).
 # must run after the player box scores are loaded.
 import sys
@@ -9,7 +9,7 @@ from sqlalchemy import text
 from db_connection import SessionLocal
 
 
-# active = played in the current or previous season.
+# NOTE: in my terms, active = played in the current or previous season.
 # looking back two seasons keeps a player active through one season lost to injury,
 # and keeps everyone active at the start of a season, before they've played a game.
 # "inactive" means "hasn't played recently", not necessarily retired.

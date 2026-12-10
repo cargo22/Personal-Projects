@@ -1,4 +1,5 @@
 # the goal of this file is to match Basketball Reference player ids (from the awards data) to a single player id in our database
+# this is necessary because the awards data comes from a different source than the rest of our data, and uses a different player id system
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -10,12 +11,13 @@ import db_tables
 from pipeline.utils import DATA_DIR, normalize_name, nba_awards_only
 
 
+# helper to build a lookup of our players by cleaned name, so we can match them to the Basketball Reference players
 def build_name_index(db):
-    # returns {cleaned name: [our player ids]}
     players = db.query(db_tables.Player).all()
 
     index = {}
 
+    # cleaning names to be uniform (lowercase, no punctuation, no accents) so we can match them to the Basketball Reference names
     for player in players:
         clean = normalize_name(player.name)
         if clean not in index:
@@ -24,8 +26,9 @@ def build_name_index(db):
 
     return index
 
+# helper to get the Basketball Reference player ids and cleaned names from the awards CSV
 def get_bbref_players(df):
-    # returns {bbref id: cleaned name}
+    # dict is {bbref id: cleaned name}
     players = df[["player_id", "player"]].dropna()
     players = players.drop_duplicates(subset=["player_id", "player"])
 
@@ -38,9 +41,9 @@ def get_bbref_players(df):
     return index
 
 
+# returns {bbref id: set of seasons they received award votes in}, ie: {"doncilu01": {"2018-19", ...}}
+# the CSV stores the year the season ended (2025), so we convert it to our format (2024-25)
 def get_bbref_seasons(df):
-    # returns {bbref id: set of seasons they received award votes in}, ie: {"doncilu01": {"2018-19", ...}}
-    # the CSV stores the year the season ended (2025), so we convert it to our format (2024-25)
     seasons = {}
 
     for _, row in df.dropna(subset=["player_id", "season"]).iterrows():
@@ -54,11 +57,11 @@ def get_bbref_seasons(df):
     return seasons
 
 
+# returns the candidates who actually played (have box scores) in at least one of the given seasons
+# this handles both kinds of ties:
+#   - "ghost" profiles from non-NBA games have no box scores at all, so they get filtered out
+#   - real namesakes (ie: Mike Dunleavy Sr. and Jr.) played in different eras, so only one fits the award season
 def break_tie(db, candidates, seasons):
-    # returns the candidates who actually played (have box scores) in at least one of the given seasons
-    # this handles both kinds of ties:
-    #   - "ghost" profiles from non-NBA games have no box scores at all, so they get filtered out
-    #   - real namesakes (ie: Mike Dunleavy Sr. and Jr.) played in different eras, so only one fits the award season
     still_possible = []
 
     for player_id in candidates:
@@ -76,12 +79,9 @@ def break_tie(db, candidates, seasons):
     return still_possible
 
 
+# returns {bbref id: nba id}, read from our hand-written overrides file
 def load_overrides():
-    # returns {bbref id: nba id}, read from our hand-written overrides file
     path = os.path.join(os.path.dirname(__file__), "..", "reference", "player_id_overrides.csv")
-
-    if not os.path.exists(path):
-        return {}
 
     df = pd.read_csv(path)
     overrides = {}
@@ -91,12 +91,12 @@ def load_overrides():
 
     return overrides
 
+# uses the functions above to match every bbref id to one of our players,
+ # and prints a report 
 def match_bbref_ids():
-    # uses the functions above to match every bbref id to one of our players,
-    # and prints a report (matched / tied / not found). saving the matches comes later
-    db = SessionLocal()
-    df = pd.read_csv(os.path.join(DATA_DIR, "Player Award Shares.csv"), encoding="utf-8")
+    df = pd.read_csv(os.path.join(DATA_DIR, "Player Award Shares.csv"))
     df = nba_awards_only(df)
+    db = SessionLocal()
 
     name_index = build_name_index(db)
     bbref = get_bbref_players(df)
@@ -140,14 +140,17 @@ def match_bbref_ids():
     print(f"Tied:      {len(tied)}")
     print(f"Not found: {len(not_found)}")
 
-    print("\nTied (need an override):")
-    for bbref_id, ids in tied.items():
-        print(f"  {bbref_id:12} {bbref[bbref_id]:25} our ids: {ids}")
+    if tied:
+        print("\nTied (need an override):")
+        for bbref_id, ids in tied.items():
+            print(f"  {bbref_id:12} {bbref[bbref_id]:25} our ids: {ids}")
 
-    print("\nNot found (need an override, or aren't in our NBA data):")
-    for bbref_id in not_found:
-        print(f"  {bbref_id:12} {bbref[bbref_id]}")
+    if not_found:
+        print("\nNot found (need an override, or aren't in our NBA data):")
+        for bbref_id in not_found:
+            print(f"  {bbref_id:12} {bbref[bbref_id]}")
 
+    # assign correct bbref ids to our players table, making sure we first clear all ids to overwrite any old values
     db.query(db_tables.Player).update({db_tables.Player.bbref_player_id: None})
     for bbref_id, our_id in matched.items():
         player = db.get(db_tables.Player, our_id)
