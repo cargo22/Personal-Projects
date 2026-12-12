@@ -1,9 +1,12 @@
+# this file is responsible for utility functions used in the pipeline, such as data cleaning and normalization
 import os
 import unicodedata
+from datetime import date
+import pandas as pd
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 
-# defining a chunk size to reduce processing power for large files
+# defining a chunk size to reduce memory usage for large files
 CHUNK_SIZE = 10000
 
 # skipping games we don't necessarily care about
@@ -13,17 +16,22 @@ SKIP_GAME_TYPES = {"Preseason", "All-Star Game"}
 # group stage games are duplicated as "Regular Season" in the CSV so they load correctly
 CUP_GAME_TYPES = {"NBA Cup", "Emirates NBA Cup", "NBA Emirates Cup"}
 
-# defining a variable that notes the current season so that we do not have to manually change every instance it appears in the backend
-CURRENT_SEASON = "2026-27"
 
-# creating a data cutoff so that loading the database doesn't take so long on each run
-RECENT_DATA_CUTOFF = "2025-10-01"
+# on an update, box scores are reloaded starting this many days before our newest game,
+# so new games load and any stat corrections the NBA made in the last two weeks are picked up
+RELOAD_BUFFER_DAYS = 14
 
 # helper function to get season depending on date
-def get_season(date):
-    year = date.year if date.month >= 10 else date.year - 1
+def get_season(game_date):
+    year = game_date.year if game_date.month >= 10 else game_date.year - 1
     return f"{year}-{str(year + 1)[2:]}"
 
+# defining a variable that notes the current season using today's date and our helper function
+CURRENT_SEASON = get_season(date.today())
+
+# helper function to get the season from the year the season ended
+def season_from_end_year(end_year):
+    return f"{end_year - 1}-{str(end_year)[2:]}"
 
 # making sure game id's are forced to be 10 characters long
 def pad_game_id(game_id):
@@ -62,3 +70,17 @@ def normalize_name(name):
         words = words[:-1]
 
     return " ".join(words)
+
+
+# CSV cells can be empty (NaN). these convert a cell when it has a value,
+# and return None (stored as NULL in the database) when it doesn't
+def to_int(value):
+    if pd.notna(value):
+        return int(value)
+    return None
+
+
+def to_float(value):
+    if pd.notna(value):
+        return float(value)
+    return None

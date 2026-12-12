@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import pandas as pd
 from db_connection import SessionLocal
 import db_tables
-from pipeline.utils import DATA_DIR
+from pipeline.utils import DATA_DIR, to_int
 from pipeline.update_active_players import update_active_players
 
 # helper to remove duplicate players from the CSV, keeping only the real NBA player row (nbaFlag = 1) and dropping "ghost" copies of players from non-NBA games
@@ -62,15 +62,15 @@ def load_players():
             first_name=row["firstName"] if pd.notna(row.get("firstName")) else None,
             last_name=row["lastName"] if pd.notna(row.get("lastName")) else None,
             position=position,
-            height_inches=int(row["heightInches"]) if pd.notna(row.get("heightInches")) else None,
-            weight_lbs=int(row["bodyWeightLbs"]) if pd.notna(row.get("bodyWeightLbs")) else None,
+            height_inches=to_int(row.get("heightInches")),
+            weight_lbs=to_int(row.get("bodyWeightLbs")),
             jersey_number=str(row["jersey"]) if pd.notna(row.get("jersey")) else None,
             birthdate=pd.to_datetime(row["birthDate"]).date() if pd.notna(row.get("birthDate")) else None,
             country=row["country"] if pd.notna(row.get("country")) else None,
             school=row["school"] if pd.notna(row.get("school")) else None,
-            draft_year=int(row["draftYear"]) if pd.notna(row.get("draftYear")) else None,
-            draft_round=int(row["draftRound"]) if pd.notna(row.get("draftRound")) else None,
-            draft_number=int(row["draftNumber"]) if pd.notna(row.get("draftNumber")) else None,
+            draft_year=to_int(row.get("draftYear")),
+            draft_round=to_int(row.get("draftRound")),
+            draft_number=to_int(row.get("draftNumber")),
         ))
         seeded += 1
 

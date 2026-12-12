@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import pandas as pd
 from db_connection import SessionLocal
 import db_tables
-from pipeline.utils import DATA_DIR, nba_awards_only
+from pipeline.utils import DATA_DIR, nba_awards_only, season_from_end_year, to_float
 
 # function that takes the awards csv and loads it to the database
 def load_awards():
@@ -37,15 +37,14 @@ def load_awards():
 
         # converting year won to associated season
         # aka 2006 -> 2005-06
-        season_year = int(row["season"])
-        season = f"{season_year - 1}-{str(season_year)[2:]}"
+        season = season_from_end_year(int(row["season"]))
 
         db.add(db_tables.Award(
             season=season,
             award=str(row["award"]).strip().lower(),
             player_name=str(row["player"]).strip(),
             winner=bool(row["winner"]),
-            share=float(row["share"]) if pd.notna(row.get("share")) else None,
+            share=to_float(row.get("share")),
             player_id=bbref_to_ours.get(row["player_id"]),
         ))
         seeded += 1

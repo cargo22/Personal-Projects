@@ -7,7 +7,7 @@ import pandas as pd
 from sqlalchemy import text
 from db_connection import SessionLocal
 import db_tables
-from pipeline.utils import DATA_DIR, SKIP_GAME_TYPES, CUP_GAME_TYPES, get_season, pad_game_id
+from pipeline.utils import DATA_DIR, SKIP_GAME_TYPES, CUP_GAME_TYPES, get_season, pad_game_id, to_int
 
 # loads new games from Games.csv, and fills in scores for games already in the database
 def load_games():
@@ -61,8 +61,8 @@ def load_games():
         if row["gameType"] in CUP_GAME_TYPES:
             continue
 
-        home_team_id = team_map.get(int(row["hometeamId"])) if pd.notna(row.get("hometeamId")) else None
-        away_team_id = team_map.get(int(row["awayteamId"])) if pd.notna(row.get("awayteamId")) else None
+        home_team_id = team_map.get(to_int(row.get("hometeamId")))
+        away_team_id = team_map.get(to_int(row.get("awayteamId")))
 
         # skip games where either team isn't one of our 30 NBA teams
         # (exhibition games against international clubs, or franchises that no longer exist)
@@ -77,8 +77,8 @@ def load_games():
             season=get_season(game_date),
             home_team_id=home_team_id,
             away_team_id=away_team_id,
-            home_score=int(row["homeScore"]) if pd.notna(row.get("homeScore")) else None,
-            away_score=int(row["awayScore"]) if pd.notna(row.get("awayScore")) else None,
+            home_score=to_int(row.get("homeScore")),
+            away_score=to_int(row.get("awayScore")),
             is_playoffs=row["gameType"] in ("Playoffs", "Play-in Tournament"),
         ))
         seeded += 1

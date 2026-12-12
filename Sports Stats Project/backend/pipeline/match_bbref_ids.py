@@ -8,7 +8,7 @@ import pandas as pd
 from sqlalchemy import text
 from db_connection import SessionLocal
 import db_tables
-from pipeline.utils import DATA_DIR, normalize_name, nba_awards_only
+from pipeline.utils import DATA_DIR, normalize_name, nba_awards_only, season_from_end_year
 
 
 # helper to build a lookup of our players by cleaned name, so we can match them to the Basketball Reference players
@@ -47,8 +47,7 @@ def get_bbref_seasons(df):
     seasons = {}
 
     for _, row in df.dropna(subset=["player_id", "season"]).iterrows():
-        end_year = int(row["season"])
-        season = f"{end_year - 1}-{str(end_year)[2:]}"
+        season = season_from_end_year(int(row["season"]))
 
         if row["player_id"] not in seasons:
             seasons[row["player_id"]] = set()

@@ -8,7 +8,7 @@ import pandas as pd
 from sqlalchemy import text
 from db_connection import SessionLocal
 import db_tables
-from pipeline.utils import DATA_DIR, CHUNK_SIZE, pad_game_id
+from pipeline.utils import DATA_DIR, CHUNK_SIZE, pad_game_id, to_float
 
 
 def load_team_box_scores_extended():
@@ -37,9 +37,9 @@ def load_team_box_scores_extended():
             rows_to_update.append({
                 "team_id": team_id,
                 "game_id": game_id,
-                "offensive_rating": float(row["offensiveRating"]) if pd.notna(row.get("offensiveRating")) else None,
-                "defensive_rating": float(row["defensiveRating"]) if pd.notna(row.get("defensiveRating")) else None,
-                "pace": float(row["pace"]) if pd.notna(row.get("pace")) else None,
+                "offensive_rating": to_float(row.get("offensiveRating")),
+                "defensive_rating": to_float(row.get("defensiveRating")),
+                "pace": to_float(row.get("pace")),
             })
 
         if rows_to_update:

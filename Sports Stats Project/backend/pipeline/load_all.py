@@ -19,13 +19,13 @@ from pipeline.update_active_players import update_active_players
 
 # calling all the load funcitons we imported
 #NOTE: order of the load functions matters, as some tables depend on others being loaded first
-def load_all(recent_only=False):
+def load_all(since=None):
     print("Starting CSV load...")
     load_teams()
     load_games()
     load_players()
-    load_player_box_scores(recent_only)
-    load_player_box_scores_extended(recent_only)
+    load_player_box_scores(since)
+    load_player_box_scores_extended(since)
     update_active_players()
     load_team_box_scores()
     load_team_box_scores_extended()

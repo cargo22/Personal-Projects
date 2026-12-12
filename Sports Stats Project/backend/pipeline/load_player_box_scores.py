@@ -7,10 +7,10 @@ import pandas as pd
 from sqlalchemy import text
 from db_connection import SessionLocal
 import db_tables
-from pipeline.utils import DATA_DIR, CHUNK_SIZE, pad_game_id, RECENT_DATA_CUTOFF
+from pipeline.utils import DATA_DIR, CHUNK_SIZE, pad_game_id, to_int
 
 # function to load individual player box scores
-def load_player_box_scores(recent_only=False):
+def load_player_box_scores(since=None):
     print("\n--- Loading Player Box Scores ---")
 
     db = SessionLocal()
@@ -30,10 +30,10 @@ def load_player_box_scores(recent_only=False):
 
         rows_to_insert = []
         
-        # WILL CHANGE SOON: idea is to shorten the load times by creating a cutoff for recent data, so we don't have to load the entire CSV every time we run the pipeline
-        if recent_only:
-            chunk["gameDateTimeEst"] = pd.to_datetime(chunk["gameDateTimeEst"], errors="coerce")    
-            chunk = chunk[chunk["gameDateTimeEst"].notna() & (chunk["gameDateTimeEst"] >= RECENT_DATA_CUTOFF)]
+        # on an update, only keep games on or after `since` (see update_database.py); on a fresh load, since is None and every row is kept
+        if since is not None:
+            chunk["gameDateTimeEst"] = pd.to_datetime(chunk["gameDateTimeEst"], errors="coerce")
+            chunk = chunk[chunk["gameDateTimeEst"].notna() & (chunk["gameDateTimeEst"] >= pd.Timestamp(since))]
 
         for _, row in chunk.iterrows():
             # making sure that our data is valid
@@ -63,7 +63,7 @@ def load_player_box_scores(recent_only=False):
             nba_game_id = pad_game_id(row["gameId"])
             game_id = game_map.get(nba_game_id)
             player_id = player_map.get(int(row["personId"]))
-            team_id = team_map.get(int(row["playerteamId"])) if pd.notna(row.get("playerteamId")) else None
+            team_id = team_map.get(to_int(row.get("playerteamId")))
 
             if not game_id or not player_id:
                 continue
@@ -72,21 +72,21 @@ def load_player_box_scores(recent_only=False):
                 "player_id": player_id,
                 "game_id": game_id,
                 "team_id": team_id,
-                "points": int(row["points"]) if pd.notna(row.get("points")) else None,
-                "rebounds": int(row["reboundsTotal"]) if pd.notna(row.get("reboundsTotal")) else None,
-                "assists": int(row["assists"]) if pd.notna(row.get("assists")) else None,
-                "steals": int(row["steals"]) if pd.notna(row.get("steals")) else None,
-                "blocks": int(row["blocks"]) if pd.notna(row.get("blocks")) else None,
-                "turnovers": int(row["turnovers"]) if pd.notna(row.get("turnovers")) else None,
-                "personal_fouls": int(row["foulsPersonal"]) if pd.notna(row.get("foulsPersonal")) else None,
+                "points": to_int(row.get("points")),
+                "rebounds": to_int(row.get("reboundsTotal")),
+                "assists": to_int(row.get("assists")),
+                "steals": to_int(row.get("steals")),
+                "blocks": to_int(row.get("blocks")),
+                "turnovers": to_int(row.get("turnovers")),
+                "personal_fouls": to_int(row.get("foulsPersonal")),
                 "minutes_played": minutes_val,
-                "fgm": int(row["fieldGoalsMade"]) if pd.notna(row.get("fieldGoalsMade")) else None,
-                "fga": int(row["fieldGoalsAttempted"]) if pd.notna(row.get("fieldGoalsAttempted")) else None,
-                "fg3m": int(row["threePointersMade"]) if pd.notna(row.get("threePointersMade")) else None,
-                "fg3a": int(row["threePointersAttempted"]) if pd.notna(row.get("threePointersAttempted")) else None,
-                "ftm": int(row["freeThrowsMade"]) if pd.notna(row.get("freeThrowsMade")) else None,
-                "fta": int(row["freeThrowsAttempted"]) if pd.notna(row.get("freeThrowsAttempted")) else None,
-                "plus_minus": int(row["plusMinusPoints"]) if pd.notna(row.get("plusMinusPoints")) else None,
+                "fgm": to_int(row.get("fieldGoalsMade")),
+                "fga": to_int(row.get("fieldGoalsAttempted")),
+                "fg3m": to_int(row.get("threePointersMade")),
+                "fg3a": to_int(row.get("threePointersAttempted")),
+                "ftm": to_int(row.get("freeThrowsMade")),
+                "fta": to_int(row.get("freeThrowsAttempted")),
+                "plus_minus": to_int(row.get("plusMinusPoints")),
             })
 
         # an "upsert": new player-games are inserted, and ones we already have are overwritten with the

@@ -9,6 +9,8 @@ from db_connection import engine
 from pipeline.load_all import load_all
 from pipeline.match_bbref_ids import match_bbref_ids
 from pipeline.load_awards import load_awards
+from pipeline.utils import RELOAD_BUFFER_DAYS
+from datetime import timedelta
 
 MAIN_DATASET = "eoinamoore/historical-nba-data-and-player-box-scores"
 AWARDS_DATASET = "sumitrodatta/nba-aba-baa-stats"
@@ -33,13 +35,17 @@ def update_database():
     awards_version = fetch_kaggle_data(AWARDS_DATASET, "awards_version", AWARDS_FILE)
     main_version = fetch_kaggle_data(MAIN_DATASET, "kaggle_version")
     if main_version is not None:
-        # checking if the database already has box scores — if it's empty (a fresh
-        # machine/rebuild), we need the full history, not just the recent-games shortcut
+        # the "high-water mark": reload from a couple of weeks before our newest game.
+        # an empty database (fresh machine/rebuild) has no newest game, so since = None and all of history loads
         with engine.connect() as conn:
-            existing_box_scores = conn.execute(text("SELECT COUNT(*) FROM player_box_scores")).scalar()
+            latest_date = conn.execute(text("SELECT MAX(date) FROM games")).scalar()
 
-        database_already_populated = existing_box_scores > 0
-        load_all(recent_only=database_already_populated)
+        if latest_date is None:
+            since = None
+        else:
+            since = latest_date - timedelta(days=RELOAD_BUFFER_DAYS)
+
+        load_all(since=since)
 
         # only reached if load_all didn't crash — now it's safe to mark this version as done
         save_kaggle_version("kaggle_version", main_version)

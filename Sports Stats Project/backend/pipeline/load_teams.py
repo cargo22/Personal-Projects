@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import pandas as pd
 from db_connection import SessionLocal
 import db_tables
-from pipeline.utils import DATA_DIR
+from pipeline.utils import DATA_DIR, to_int
 
 
 def load_teams():
@@ -39,7 +39,7 @@ def load_teams():
         nickname = str(row["teamName"]).strip()
         full_name = f"{city} {nickname}"
         abbreviation = str(row["teamAbbrev"]).strip()
-        year_founded = int(row["seasonFounded"]) if pd.notna(row.get("seasonFounded")) else None
+        year_founded = to_int(row.get("seasonFounded"))
 
         # a new or relocated team would otherwise load with a blank conference/division/state, with no sign anything is wrong
         if nba_team_id not in team_metadata:

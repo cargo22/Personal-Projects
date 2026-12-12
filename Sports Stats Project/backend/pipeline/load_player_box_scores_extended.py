@@ -7,11 +7,11 @@ import pandas as pd
 from sqlalchemy import text
 from db_connection import SessionLocal
 import db_tables
-from pipeline.utils import DATA_DIR, CHUNK_SIZE, pad_game_id, RECENT_DATA_CUTOFF
+from pipeline.utils import DATA_DIR, CHUNK_SIZE, pad_game_id, RELOAD_BUFFER_DAYS, to_float
 
 # covers games since 1996 when NBA.com started tracking advanced stats
 # runs as a second pass after load_player_box_scores.py to fill in advanced columns
-def load_player_box_scores_extended(recent_only=False):
+def load_player_box_scores_extended(since=None):
     print("\n--- Loading Player Box Scores (Extended) ---")
     db = SessionLocal()
 
@@ -22,9 +22,10 @@ def load_player_box_scores_extended(recent_only=False):
     total = 0
     for chunk in pd.read_csv(os.path.join(DATA_DIR, "PlayerStatisticsExtended.csv"), chunksize=CHUNK_SIZE, low_memory=False):
         rows_to_update = []
-        if recent_only:
-            chunk["gameDateTimeEst"] = pd.to_datetime(chunk["gameDateTimeEst"], errors="coerce")    
-            chunk = chunk[chunk["gameDateTimeEst"].notna() & (chunk["gameDateTimeEst"] >= RECENT_DATA_CUTOFF)]
+        # on an update, only keep games on or after `since` (see update_database.py); on a fresh load, since is None and every row is kept
+        if since is not None:
+            chunk["gameDateTimeEst"] = pd.to_datetime(chunk["gameDateTimeEst"], errors="coerce")
+            chunk = chunk[chunk["gameDateTimeEst"].notna() & (chunk["gameDateTimeEst"] >= pd.Timestamp(since))]
 
         for _, row in chunk.iterrows():
             if pd.isna(row.get("personId")) or pd.isna(row.get("gameId")):
@@ -40,15 +41,15 @@ def load_player_box_scores_extended(recent_only=False):
             rows_to_update.append({
                 "player_id": player_id,
                 "game_id": game_id,
-                "true_shooting_pct": float(row["trueShootingPercentage"]) if pd.notna(row.get("trueShootingPercentage")) else None,
-                "effective_fg_pct": float(row["effectiveFieldGoalPercentage"]) if pd.notna(row.get("effectiveFieldGoalPercentage")) else None,
-                "usage_rate": float(row["usagePercentage"]) if pd.notna(row.get("usagePercentage")) else None,
-                "offensive_rating": float(row["offensiveRating"]) if pd.notna(row.get("offensiveRating")) else None,
-                "defensive_rating": float(row["defensiveRating"]) if pd.notna(row.get("defensiveRating")) else None,
-                "net_rating": float(row["netRating"]) if pd.notna(row.get("netRating")) else None,
-                "assist_pct": float(row["assistPercentage"]) if pd.notna(row.get("assistPercentage")) else None,
-                "rebound_pct": float(row["reboundPercentage"]) if pd.notna(row.get("reboundPercentage")) else None,
-                "player_impact_estimate": float(row["playerImpactEstimate"]) if pd.notna(row.get("playerImpactEstimate")) else None,
+                "true_shooting_pct": to_float(row.get("trueShootingPercentage")),
+                "effective_fg_pct": to_float(row.get("effectiveFieldGoalPercentage")),
+                "usage_rate": to_float(row.get("usagePercentage")),
+                "offensive_rating": to_float(row.get("offensiveRating")),
+                "defensive_rating": to_float(row.get("defensiveRating")),
+                "net_rating": to_float(row.get("netRating")),
+                "assist_pct": to_float(row.get("assistPercentage")),
+                "rebound_pct": to_float(row.get("reboundPercentage")),
+                "player_impact_estimate": to_float(row.get("playerImpactEstimate")),
                 "double_double": bool(row["doubleDouble"]) if pd.notna(row.get("doubleDouble")) else None,
                 "triple_double": bool(row["tripleDouble"]) if pd.notna(row.get("tripleDouble")) else None,
             })
