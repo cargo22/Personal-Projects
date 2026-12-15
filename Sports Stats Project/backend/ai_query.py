@@ -1,34 +1,57 @@
-# ai_query.py — takes a plain English question, asks Claude to write SQL, runs it, returns results
+# this file is responsible for taking a plain English question, asking Claude to write SQL, running it, and returning results
 
 import os
 import time
 from sqlalchemy import create_engine, text
 import anthropic
 from dotenv import load_dotenv
-from datetime import date, timedelta
+from datetime import timedelta
 
-from pipeline.utils import CURRENT_SEASON
+from pipeline.utils import CURRENT_SEASON, nba_today
 
 # loads variables from .env into memory so os.getenv() can access them
 load_dotenv()
 
-# direct database connection for running raw SQL — bypasses the ORM because
+# direct database connection for running raw SQL, bypasses the ORM because
 # Claude generates dynamic queries that SQLAlchemy can't predict in advance
 DATABASE_URL = os.getenv("DATABASE_URL")
 engine = create_engine(DATABASE_URL)
 
 # connects to the Claude API using the key from .env
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
+MODEL = "claude-haiku-4-5-20251001"
+
+# helper function that calls Claude API and asks it a quesiton using our parameter and/or schema context
+def ask_claude(content, max_tokens, system=None):
+    request = {
+        "model": MODEL,
+        "max_tokens": max_tokens,
+        "messages": [{"role": "user", "content": content}],
+    }
+
+    if system:
+        request["system"] = system
+
+    last_error = None
+    for attempt in range(3):
+        try:
+            response = client.messages.create(**request)
+            return response.content[0].text.strip()
+        except (anthropic.APITimeoutError, anthropic.APIConnectionError) as e:
+            last_error = e
+            if attempt < 2:
+                time.sleep(2)
+    raise last_error
 
 # the system prompt — tells Claude what our database looks like and how to write SQL for it
 # cached with ephemeral so Anthropic stores it temporarily, reducing cost on repeated requests
 SCHEMA_CONTEXT = f"""You are an expert NBA Data Analyst. You have a PostgreSQL database with these tables:
 
-- teams (id, name, abbreviation, nickname, city, conference, division)
-- players (id, name, position, is_active, team_id, draft_year, draft_round, draft_number) — draft columns are NULL for undrafted players. is_active = true if the player played in the current or previous season ("inactive" does not necessarily mean retired). WARNING: players.team_id is NOT reliable for a player's current team — it is often NULL or stale. NEVER use it to answer "roster" or "current team" questions.
-- games (id, date, season, home_team_id, away_team_id, home_score, away_score, is_playoffs)
-- player_box_scores (id, player_id, game_id, team_id, points, rebounds, assists, steals, blocks, turnovers, minutes_played, fgm, fga, fg3m, fg3a, ftm, fta, plus_minus, true_shooting_pct, effective_fg_pct, usage_rate, offensive_rating, defensive_rating, net_rating, assist_pct, rebound_pct, player_impact_estimate, double_double, triple_double)
-- team_box_scores (id, team_id, game_id, points, assists, rebounds, turnovers, fgm, fga, fg3m, fg3a, ftm, fta, offensive_rating, defensive_rating, pace)
+- teams (id, name, abbreviation, nickname, city, state, conference, division, year_founded)
+- players (id, name, first_name, last_name, position, height_inches, weight_lbs, birthdate, country, school, is_active, team_id, draft_year, draft_round, draft_number) — draft columns are NULL for undrafted players. school is the college (or high school/club) they came from. is_active = true if the player played in the current or previous season ("inactive" does not necessarily mean retired). WARNING: players.team_id is NOT reliable for a player's current team — it is often NULL or stale. NEVER use it to answer "roster" or "current team" questions.
+- games (id, nba_game_id, date, season, home_team_id, away_team_id, home_score, away_score, is_playoffs)
+- player_box_scores (id, player_id, game_id, team_id, points, rebounds, assists, steals, blocks, turnovers, personal_fouls, minutes_played, fgm, fga, fg3m, fg3a, ftm, fta, plus_minus, true_shooting_pct, effective_fg_pct, usage_rate, offensive_rating, defensive_rating, net_rating, assist_pct, rebound_pct, player_impact_estimate, double_double, triple_double) — the advanced columns (true_shooting_pct through player_impact_estimate) and double_double/triple_double are only filled for games since the 1996-97 season.
+- team_box_scores (id, team_id, game_id, points, assists, rebounds, turnovers, fgm, fga, fg3m, fg3a, ftm, fta, plus_minus, offensive_rating, defensive_rating, pace, pts_paint, pts_2nd_chance, pts_fb, largest_lead, lead_changes, times_tied) — pts_paint = points in the paint, pts_2nd_chance = second-chance points, pts_fb = fast break points. These are TEAM totals only: there are no per-player paint, second-chance or fast break stats, so never attribute them to a player. If a question asks which player had one of these, answer with the team version instead (which team had the most). The situational columns (pts_paint through times_tied) were only tracked starting in the 1996-97 season; older games store 0, not NULL, so any question about them must filter to g.season >= '1996-97'. offensive_rating, defensive_rating and pace can be NULL, so exclude NULLs when ranking them.
 - awards (id, season, award, player_name, winner, share) — award values: 'nba mvp', 'nba roy', 'nba dpoy', 'nba smoy', 'nba mip'. winner=true means they won. Use player_name directly, no join needed.
 
 Rules:
@@ -62,46 +85,17 @@ Rules:
 
 # the output is list[dict] as the flow is:
 # PostgreSQL row -> Python dict -> JSON -> React
-def run_oracle_query(user_question: str, mode: str = "past") -> list[dict]:
+def run_oracle_query(user_question: str) -> list[dict]:
     # expects a string (the user's question), returns a list of dictionaries (the results)
 
-    today = date.today()
+    today = nba_today()
     yesterday = today - timedelta(days=1)
     user_question = f"[Current season {CURRENT_SEASON}. Today's date is {today}. Yesterday's date is {yesterday}. Always filter to this season unless the user specifies a different one.] {user_question}"
 
-
     # step 1 — send the question to Claude with the schema context
-    # retries up to 3 times with a short wait between attempts to handle API timeouts
-    last_error = None
-    for attempt in range(3):
-        try:
-            response = client.messages.create(
-                model="claude-haiku-4-5-20251001",
-                max_tokens=500,
-                system=[
-                    {
-                        "type": "text",
-                        "text": SCHEMA_CONTEXT,
-                        "cache_control": {"type": "ephemeral"}
-                    }
-                ],
-                messages=[
-                    {"role": "user", "content": user_question}
-                ]
-            )
-            break
-        except (anthropic.APITimeoutError, anthropic.APIConnectionError) as e:
-            last_error = e
-            if attempt < 2:
-                time.sleep(2)
-        except Exception:
-            raise
-    else:
-        raise last_error
+    sql = ask_claude(user_question, 500, system=SCHEMA_CONTEXT)
 
     # step 2 — extract the SQL string from Claude's response
-    # response.content is a list of blocks — [0] grabs the first one, .text gets the string, .strip() removes whitespace
-    sql = response.content[0].text.strip()
     if sql.startswith("```"):
         sql = sql.split("\n", 1)[1]
     if sql.endswith("```"):
@@ -111,9 +105,9 @@ def run_oracle_query(user_question: str, mode: str = "past") -> list[dict]:
     # step 3 — run the SQL on PostgreSQL
     # "with" ensures the connection is always closed when done, even if something crashes
     with engine.connect() as conn:
-        result = conn.execute(text(sql))  # text() wraps the raw string so SQLAlchemy can execute it safely
-        columns = result.keys()           # column names e.g. ["name", "points", "assists"]
-        rows = result.fetchall()          # every row returned by the query
+        result = conn.execute(text(sql)) 
+        columns = result.keys()           
+        rows = result.fetchall()          
 
         # zip() pairs each column name with its value for every row
         # dict() turns those pairs into a dictionary e.g. {"name": "LeBron", "points": 30}
@@ -121,26 +115,7 @@ def run_oracle_query(user_question: str, mode: str = "past") -> list[dict]:
         return [dict(zip(columns, row)) for row in rows]
 
 # writing a function that will turn SQL result back into regular english
+# using a similar approach to the oracle query, but this time we are asking Claude to summarize the results in one sentence
 def summarize_results(user_question: str, results: list[dict]) -> str:
-    last_error = None
-    for attempt in range(3):
-        try:
-            response = client.messages.create(
-                model="claude-haiku-4-5-20251001",
-                max_tokens=150,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": f"Question: {user_question}\nData: {results}\n\nThe data above is the complete answer. Write one clear, natural sentence summarizing all the results. Do not say the data 'only contains' anything. No markdown, no extra explanation."
-                    }
-                ]
-            )
-            return response.content[0].text.strip()
-        except (anthropic.APITimeoutError, anthropic.APIConnectionError) as e:
-            last_error = e
-            if attempt < 2:
-                time.sleep(2)
-        except Exception:
-            raise
-    raise last_error
+    return ask_claude(f"Question: {user_question}\nData: {results}\n\nThe data above is the complete answer. Write one clear, natural sentence summarizing all the results. Do not say the data 'only contains' anything. No markdown, no extra explanation.", 150)
                     

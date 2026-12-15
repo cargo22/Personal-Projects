@@ -36,7 +36,7 @@ def read_root():
 @app.post("/ask")
 def ask(request: AskRequest):
     try:
-        results = run_oracle_query(request.question, request.mode)
+        results = run_oracle_query(request.question)
         summarized_result = summarize_results(request.question, results)
         return {"question": request.question, "summary": summarized_result, "results": results}
     except Exception as e:

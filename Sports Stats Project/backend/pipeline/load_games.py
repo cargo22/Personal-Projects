@@ -16,8 +16,8 @@ def load_games():
     # creating a live connection to PostgreSQL
     db = SessionLocal()
 
-    # WILL CREATE A FIX FOR THIS ONCE DONE CLEANING CODEBOASE
-    # NOTE: the NBA uses a structured ID game format, such that every game's ID has specific prefixes: (002 - regular season, 004 - playoffs, -006 - in-season tournament)
+    # WILL CREATE A FIX FOR THIS ONCE DONE CLEANING CODEBASE
+    # NOTE: the NBA uses a structured ID game format, such that every game's ID has specific prefixes: (002 - regular season, 004 - playoffs, 006 - in-season tournament)
     # thus, 0062 will guarantee us a cup knockout game, regardless of the season
     fixed = db.execute(text("UPDATE games SET is_playoffs = true WHERE nba_game_id LIKE '0062%' AND is_playoffs = false"))
     if fixed.rowcount > 0:

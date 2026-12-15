@@ -52,7 +52,7 @@ def fetch_kaggle_data(dataset_ref, version_key, file_name=None):
 
     # now we are in the case where we are not up to date, so we must download the newest versions
     if file_name:
-        # downloading a specific file if specified via paramter
+        # downloading a specific file if specified via parameter
         kaggle.api.dataset_download_file(dataset.ref, file_name, path=DATA_DIR, unzip=True)
 
         #  fix for URL-encoded file names

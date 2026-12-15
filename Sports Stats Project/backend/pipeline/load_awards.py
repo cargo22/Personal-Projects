@@ -21,7 +21,7 @@ def load_awards():
     # using pandas to read the player awards csv
     df = pd.read_csv(os.path.join(DATA_DIR, "Player Award Shares.csv"), encoding="utf-8")
 
-    # NOTE: the CSV contains awards from before the NBA, so we are injesting only NBA awards 
+    # NOTE: the CSV contains awards from before the NBA, so we are ingesting only NBA awards 
     df = nba_awards_only(df)
 
     seeded = 0
