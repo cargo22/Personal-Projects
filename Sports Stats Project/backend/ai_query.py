@@ -21,6 +21,10 @@ engine = create_engine(DATABASE_URL)
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 MODEL = "claude-haiku-4-5-20251001"
 
+# raised when Claude says our data can't answer the question
+class CannotAnswer(Exception):
+    pass
+
 # helper function that calls Claude API and asks it a quesiton using our parameter and/or schema context
 def ask_claude(content, max_tokens, system=None):
     request = {
@@ -81,7 +85,9 @@ Rules:
   FROM player_box_scores pbs
   JOIN games g ON g.id = pbs.game_id
   ORDER BY pbs.player_id, g.date DESC
-  Join this as a subquery against players/teams to filter by team name."""
+  Join this as a subquery against players/teams to filter by team name.
+- If the question can't be answered with this data, reply with exactly CANNOT_ANSWER: followed by one short, friendly sentence for a sports fan. Never mention tables, columns or SQL in it.
+"""
 
 # the output is list[dict] as the flow is:
 # PostgreSQL row -> Python dict -> JSON -> React
@@ -101,6 +107,12 @@ def run_oracle_query(user_question: str) -> list[dict]:
     if sql.endswith("```"):
         sql = sql.rsplit("```", 1)[0]
     sql = sql.strip()
+
+    if sql.startswith("CANNOT_ANSWER:"):
+        raise CannotAnswer(sql.removeprefix("CANNOT_ANSWER:").strip())
+
+    if not sql.lower().startswith(("select", "with")):
+        raise ValueError(f"Claude did not return a query: {sql}")
 
     # step 3 — run the SQL on PostgreSQL
     # "with" ensures the connection is always closed when done, even if something crashes
