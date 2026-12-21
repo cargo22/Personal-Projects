@@ -1,4 +1,4 @@
-# db_tables.py — defines the database tables as Python classes
+# this file defines the database tables as Python classes
 # each class = one table, each attribute = one column
 # all classes inherit from Base so SQLAlchemy knows to treat them as tables
 

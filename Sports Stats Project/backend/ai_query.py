@@ -2,20 +2,16 @@
 
 import os
 import time
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 import anthropic
 from dotenv import load_dotenv
+from db_connection import engine
 from datetime import timedelta
 
 from pipeline.utils import CURRENT_SEASON, nba_today
 
 # loads variables from .env into memory so os.getenv() can access them
 load_dotenv()
-
-# direct database connection for running raw SQL, bypasses the ORM because
-# Claude generates dynamic queries that SQLAlchemy can't predict in advance
-DATABASE_URL = os.getenv("DATABASE_URL")
-engine = create_engine(DATABASE_URL)
 
 # connects to the Claude API using the key from .env
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
