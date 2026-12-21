@@ -1,17 +1,22 @@
-# establishes and defines FastAPI behavior
+# this file is responsible for  establishing and defining FastAPI behavior
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy import text
 from db_connection import engine
-from ai_query import run_oracle_query, summarize_results
+from ai_query import run_oracle_query, summarize_results, CannotAnswer
+import logging
 
-# calling the variable that denotes the current season (prevents magic numbers)
+# calling the variable that denotes the current season
 from pipeline.utils import CURRENT_SEASON
+
+# writes errors to the server log
+logger = logging.getLogger(__name__)
 
 # the FastAPI app — everything attaches to this object
 app = FastAPI(title="Sports Oracle API")
+
 
 # allows the React frontend (localhost:5173) to make requests to this backend
 # without this, the browser would block all requests due to CORS security rules
@@ -25,7 +30,6 @@ app.add_middleware(
 # defines what a valid /ask request must look like — Pydantic rejects anything that doesn't match
 class AskRequest(BaseModel):
     question: str
-    mode: str = "past"
 
 # health check — confirms the server is running
 @app.get("/")
@@ -36,19 +40,28 @@ def read_root():
 @app.post("/ask")
 def ask(request: AskRequest):
     try:
-        results = run_oracle_query(request.question, request.mode)
+        results = run_oracle_query(request.question)
         summarized_result = summarize_results(request.question, results)
         return {"question": request.question, "summary": summarized_result, "results": results}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except CannotAnswer as e:
+        return {"question": request.question, "summary": str(e), "results": []}
+    except Exception:
+        logger.exception("/ask failed")
+        raise HTTPException(status_code=500, detail="Sorry, I couldn't answer that question.")
 
-# returns current season leaders for regular season and playoffs for 'present' mode
+# returns current season leaders for regular season and playoffs
 @app.get("/api/leaders")
 def get_leaders():
     try:
         with engine.connect() as conn:
-            # function that returns top 10 players, sorting by ppg and displaying ppg, rpg, and apg
+            # function that returns top 10 players, sorting by specified stat column and displaying ppg, rpg, and apg
             def fetch_players(is_playoffs, min_games, sort_column):
+                # creating a dictionary to sort by actual averages, not rounded ones
+                sort_by = {
+                    "ppg": "AVG(pbs.points)",
+                    "rpg": "AVG(pbs.rebounds)",
+                    "apg": "AVG(pbs.assists)",
+                }[sort_column]
                 rows = conn.execute(text(f"""
                     SELECT
                         p.name,
@@ -61,15 +74,15 @@ def get_leaders():
                     JOIN games g   ON g.id = pbs.game_id
                     WHERE g.season = :season AND g.is_playoffs = :playoffs
                       AND g.nba_game_id NOT LIKE '0062%'
-                    GROUP BY p.name
+                    GROUP BY p.id
                     HAVING COUNT(*) >= :min_games
-                    ORDER BY {sort_column} DESC
+                    ORDER BY {sort_by} DESC
                     LIMIT 10
                 """), {"season": CURRENT_SEASON, "playoffs": is_playoffs, "min_games": min_games}).fetchall()
                 return [{"name": r[0], "ppg": float(r[1]), "rpg": float(r[2]),
                          "apg": float(r[3]), "gp": r[4]} for r in rows]
 
-            # new addition: we will also be displaying team 
+            # we will also be displaying team records 
             def fetch_team_record(is_playoffs):
                 rows = conn.execute(text("""
                     SELECT
@@ -99,6 +112,18 @@ def get_leaders():
 
             # fetching more team stats
             def fetch_team_stats(is_playoffs, min_games, sort_column, direction):
+                sort_by = {
+                    "ppg": "AVG(tbs.points)",
+                    "ortg": "AVG(tbs.offensive_rating)",
+                    "drtg": "AVG(tbs.defensive_rating)",
+                    "pace": "AVG(tbs.pace)",
+                }[sort_column]
+
+                # ensuring direction can either be ascending or descending
+                possible_directions = ["ASC", "DESC"]
+                if direction not in possible_directions:
+                    raise ValueError("Cannot sort data this way.")
+
                 rows = conn.execute(text(f"""
                     SELECT
                         t.name,
@@ -115,15 +140,14 @@ def get_leaders():
                       AND g.nba_game_id NOT LIKE '0062%'
                     GROUP BY t.name
                     HAVING COUNT(*) >= :min_games
-                    ORDER BY {sort_column} {direction}
+                    ORDER BY {sort_by} {direction}
                     LIMIT 10
                 """), {"season": CURRENT_SEASON, "playoffs": is_playoffs, "min_games": min_games}).fetchall()
                 return [{"name": r[0], "ppg": float(r[1]), "ortg": float(r[2]),
                          "drtg": float(r[3]), "pace": float(r[4]), "gp": r[5]} for r in rows]
 
             # finding the most games any team has played this season, so the player
-            # leaderboard's min-games filter can adapt early in the season instead of
-            # staying empty until everyone crosses a flat 20-game threshold
+            # leaderboard's min-games filter can adapt early in the season 
             max_games_played = conn.execute(text("""
                 SELECT MAX(gp) FROM (
                     SELECT COUNT(*) AS gp
@@ -134,7 +158,8 @@ def get_leaders():
                 ) sub
             """), {"season": CURRENT_SEASON}).scalar()
 
-            min_games = min(20, int(max_games_played * 0.7))
+            # accounting for start of season where no games have been played yet
+            min_games = int((max_games_played or 0) * 0.7)
 
             # defining what we return depending on whether we display regular season or playoff stats
             return {
@@ -159,5 +184,6 @@ def get_leaders():
                     "teams_by_pace":    fetch_team_stats(True, 5, "pace", "DESC")      
                 }
             }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        logger.exception("/api/leaders failed")
+        raise HTTPException(status_code=500, detail="Sorry, the stats couldn't be loaded.")

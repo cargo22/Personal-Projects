@@ -1,3 +1,5 @@
+# covers games since 1996 when NBA.com started tracking advanced stats
+# runs as a second pass after load_team_box_scores.py to fill in offensive_rating, defensive_rating, and pace
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -6,10 +8,7 @@ import pandas as pd
 from sqlalchemy import text
 from db_connection import SessionLocal
 import db_tables
-from pipeline.utils import DATA_DIR, CHUNK_SIZE, pad_game_id
-
-# covers games since 1996 when NBA.com started tracking advanced stats
-# runs as a second pass after load_team_box_scores.py to fill in offensive_rating, defensive_rating, and pace
+from pipeline.utils import DATA_DIR, CHUNK_SIZE, pad_game_id, to_float
 
 
 def load_team_box_scores_extended():
@@ -38,9 +37,9 @@ def load_team_box_scores_extended():
             rows_to_update.append({
                 "team_id": team_id,
                 "game_id": game_id,
-                "offensive_rating": float(row["offensiveRating"]) if pd.notna(row.get("offensiveRating")) else None,
-                "defensive_rating": float(row["defensiveRating"]) if pd.notna(row.get("defensiveRating")) else None,
-                "pace": float(row["pace"]) if pd.notna(row.get("pace")) else None,
+                "offensive_rating": to_float(row.get("offensiveRating")),
+                "defensive_rating": to_float(row.get("defensiveRating")),
+                "pace": to_float(row.get("pace")),
             })
 
         if rows_to_update:
@@ -50,7 +49,7 @@ def load_team_box_scores_extended():
                         offensive_rating = :offensive_rating,
                         defensive_rating = :defensive_rating,
                         pace = :pace
-                    WHERE team_id = :team_id AND game_id = :game_id AND offensive_rating IS NULL
+                    WHERE team_id = :team_id AND game_id = :game_id
                 """),
                 rows_to_update
             )

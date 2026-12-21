@@ -1,21 +1,19 @@
-# the sole responsibility of this file is to check if the kaggle database is on the most current version, then update it if not
-# the necessary imports so that we know where we are in the directory
+# the sole responsibility of this file is to check if the Kaggle databases are on the most current version, then update it if not
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from pipeline.fetch_kaggle_data import fetch_kaggle_data, save_kaggle_version
 from sqlalchemy import text
 from db_connection import engine
-
-# the loaders that put the downloaded data into our PostgreSQL database
-# (fetch_kaggle_data is imported later, inside the main block — see the note there)
 from pipeline.load_all import load_all
 from pipeline.match_bbref_ids import match_bbref_ids
 from pipeline.load_awards import load_awards
+from pipeline.utils import RELOAD_BUFFER_DAYS
+from datetime import timedelta
 
 MAIN_DATASET = "eoinamoore/historical-nba-data-and-player-box-scores"
-
-AWARDS_DATASET = "sumitrodatta/nba-aba-baa-stats" 
+AWARDS_DATASET = "sumitrodatta/nba-aba-baa-stats"
 AWARDS_FILE = "Player Award Shares.csv"
 
 # the placeholder value from .env.example, so we can tell "never filled in" apart from a real token
@@ -27,25 +25,27 @@ def kaggle_token_is_set():
     token = os.getenv("KAGGLE_API_TOKEN", "").strip()
     return token != "" and token != KAGGLE_TOKEN_PLACEHOLDER
 
-if __name__ == "__main__":
+
+# checks both Kaggle datasets for new versions, and loads whatever changed
+def update_database():
     if not kaggle_token_is_set():
         print("KAGGLE_API_TOKEN is not set. Add your Kaggle API token to .env (see README, step 2), then run: docker compose up -d")
         sys.exit(1)
 
-    # imported here, after the token check, because importing the kaggle library prints
-    # its long login instructions right away when there's no token
-    from pipeline.fetch_kaggle_data import fetch_kaggle_data, save_kaggle_version
-
     awards_version = fetch_kaggle_data(AWARDS_DATASET, "awards_version", AWARDS_FILE)
-    main_version = fetch_kaggle_data(MAIN_DATASET, "kaggle_version")  
+    main_version = fetch_kaggle_data(MAIN_DATASET, "kaggle_version")
     if main_version is not None:
-        # checking if the database already has box scores — if it's empty (a fresh
-        # machine/rebuild), we need the full history, not just the recent-games shortcut
+        # the "high-water mark": reload from a couple of weeks before our newest game.
+        # an empty database (fresh machine/rebuild) has no newest game, so since = None and all of history loads
         with engine.connect() as conn:
-            existing_box_scores = conn.execute(text("SELECT COUNT(*) FROM player_box_scores")).scalar()
+            latest_date = conn.execute(text("SELECT MAX(date) FROM games")).scalar()
 
-        database_already_populated = existing_box_scores > 0
-        load_all(recent_only=database_already_populated)
+        if latest_date is None:
+            since = None
+        else:
+            since = latest_date - timedelta(days=RELOAD_BUFFER_DAYS)
+
+        load_all(since=since)
 
         # only reached if load_all didn't crash — now it's safe to mark this version as done
         save_kaggle_version("kaggle_version", main_version)
@@ -59,3 +59,7 @@ if __name__ == "__main__":
         save_kaggle_version("awards_version", awards_version)
     else:
         print("Database is already up to date!")
+
+
+if __name__ == "__main__":
+    update_database()

@@ -1,0 +1,31 @@
+nba_team_id,team,conference,division,state
+1610612737,Atlanta Hawks,East,Southeast,Georgia
+1610612738,Boston Celtics,East,Atlantic,Massachusetts
+1610612751,Brooklyn Nets,East,Atlantic,New York
+1610612766,Charlotte Hornets,East,Southeast,North Carolina
+1610612741,Chicago Bulls,East,Central,Illinois
+1610612739,Cleveland Cavaliers,East,Central,Ohio
+1610612742,Dallas Mavericks,West,Southwest,Texas
+1610612743,Denver Nuggets,West,Northwest,Colorado
+1610612765,Detroit Pistons,East,Central,Michigan
+1610612744,Golden State Warriors,West,Pacific,California
+1610612745,Houston Rockets,West,Southwest,Texas
+1610612754,Indiana Pacers,East,Central,Indiana
+1610612746,Los Angeles Clippers,West,Pacific,California
+1610612747,Los Angeles Lakers,West,Pacific,California
+1610612763,Memphis Grizzlies,West,Southwest,Tennessee
+1610612748,Miami Heat,East,Southeast,Florida
+1610612749,Milwaukee Bucks,East,Central,Wisconsin
+1610612750,Minnesota Timberwolves,West,Northwest,Minnesota
+1610612740,New Orleans Pelicans,West,Southwest,Louisiana
+1610612752,New York Knicks,East,Atlantic,New York
+1610612760,Oklahoma City Thunder,West,Northwest,Oklahoma
+1610612753,Orlando Magic,East,Southeast,Florida
+1610612755,Philadelphia 76ers,East,Atlantic,Pennsylvania
+1610612756,Phoenix Suns,West,Pacific,Arizona
+1610612757,Portland Trail Blazers,West,Northwest,Oregon
+1610612758,Sacramento Kings,West,Pacific,California
+1610612759,San Antonio Spurs,West,Southwest,Texas
+1610612761,Toronto Raptors,East,Atlantic,Ontario
+1610612762,Utah Jazz,West,Northwest,Utah
+1610612764,Washington Wizards,East,Southeast,District of Columbia
