@@ -24,5 +24,6 @@ Thumbs.db
 
 # Per-machine state (each computer tracks its own Kaggle download)
 backend/kaggle_version.json
+backend/ml/training_data.csv
 
 .claude/
