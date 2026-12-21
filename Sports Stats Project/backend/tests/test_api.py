@@ -32,19 +32,19 @@ def test_leaders_has_both_sections(leaders):
     assert "regular" in leaders
     assert "playoffs" in leaders
 
-def test_no_team_exceeds_16_playoff_wins():
+def test_no_team_exceeds_16_playoff_wins(leaders):
     records = leaders["playoffs"]["teams_record"]
 
     for team in records:
         assert team["wins"] <= 16
 
-def test_players_sorted_by_ppg():
-    players = leaders["regular"]["players"]
+def test_players_sorted_by_ppg(leaders):
+    players = leaders["regular"]["players_by_points"]
 
     for i in range(len(players) - 1):
         assert players[i]["ppg"] >= players[i + 1]["ppg"]
 
-def test_win_pct_in_valid_range():
+def test_win_pct_in_valid_range(leaders):
     records = leaders["regular"]["teams_record"]
 
     for team in records:

@@ -11,7 +11,7 @@ import logging
 # calling the variable that denotes the current season
 from pipeline.utils import CURRENT_SEASON
 
-#  writes errors to the server log
+# writes errors to the server log
 logger = logging.getLogger(__name__)
 
 # the FastAPI app — everything attaches to this object
@@ -82,7 +82,7 @@ def get_leaders():
                 return [{"name": r[0], "ppg": float(r[1]), "rpg": float(r[2]),
                          "apg": float(r[3]), "gp": r[4]} for r in rows]
 
-            # we will also be displaying team records and basics stats
+            # we will also be displaying team records 
             def fetch_team_record(is_playoffs):
                 rows = conn.execute(text("""
                     SELECT

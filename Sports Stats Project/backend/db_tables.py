@@ -144,7 +144,7 @@ class TeamBoxScore(Base):
     points = Column(Integer)
     plus_minus = Column(Integer)
 
-    # situational stats — nullable because not always available
+    # situational stats —  not always available since stat wasn't tracked before 1996
     pts_paint = Column(Integer, nullable=True)                 # points in the paint
     pts_2nd_chance = Column(Integer, nullable=True)            # points off offensive rebounds
     pts_fb = Column(Integer, nullable=True)                    # fastbreak points

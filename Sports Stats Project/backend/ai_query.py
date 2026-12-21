@@ -44,7 +44,6 @@ def ask_claude(content, max_tokens, system=None):
     raise last_error
 
 # the system prompt — tells Claude what our database looks like and how to write SQL for it
-# cached with ephemeral so Anthropic stores it temporarily, reducing cost on repeated requests
 SCHEMA_CONTEXT = f"""You are an expert NBA Data Analyst. You have a PostgreSQL database with these tables:
 
 - teams (id, name, abbreviation, nickname, city, state, conference, division, year_founded)

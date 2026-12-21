@@ -1,6 +1,6 @@
 # this file sets up the connection to PostgreSQL and provides tools for other files to use
 
-# create_engine is a function that returns a connection object 
+# create_engine is a function that returns a connection  pool
 from sqlalchemy import create_engine
 
 # sqlalchemy.orm maps Python objects to database tables
